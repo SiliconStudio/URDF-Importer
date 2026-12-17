@@ -1,4 +1,4 @@
-﻿/*
+/*
 © Siemens AG, 2018
 Author: Suzannah Smith (suzannah.smith@siemens.com)
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -48,13 +48,8 @@ namespace Unity.Robotics.UrdfImporter.Editor
             GUILayout.Label("All Colliders", EditorStyles.boldLabel);
             DisplaySettingsToggle(new GUIContent("Convex"), urdfRobot.SetCollidersConvex,UrdfRobot.collidersConvex);
 
-            GUILayout.Space(5);
-            GUILayout.Label("All Joints", EditorStyles.boldLabel);
-            EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.PrefixLabel("Generate Unique Joint Names");
-            if (GUILayout.Button("Generate", new GUIStyle (EditorStyles.miniButton) {fixedWidth = 155}))
-                urdfRobot.GenerateUniqueJointNames();
-            EditorGUILayout.EndHorizontal();
+            // Joint names are fixed during import and shown on UrdfRobotApi.
+            // Do not expose a post-import rename button: it invalidates API name bindings.
 
             GUILayout.Space(5);
             EditorGUI.BeginDisabledGroup(true);
