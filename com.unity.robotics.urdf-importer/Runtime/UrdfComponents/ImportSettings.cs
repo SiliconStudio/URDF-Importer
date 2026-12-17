@@ -18,8 +18,12 @@ namespace Unity.Robotics.UrdfImporter
             vHACD,
         }
 
+        // The API key is decided once, during import (not when entering Play Mode).
+        public enum JointNameRule { Urdf, ImporterGenerated }
+
         public axisType chosenAxis = axisType.yAxis;
         public convexDecomposer convexMethod = convexDecomposer.vHACD;
+        public JointNameRule jointNameRule = JointNameRule.Urdf;
 
         public bool OverwriteExistingPrefabs { get; set; } = false;
 

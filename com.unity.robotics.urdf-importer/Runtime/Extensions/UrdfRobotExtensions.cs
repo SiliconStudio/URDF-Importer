@@ -1,4 +1,4 @@
-﻿/*
+/*
 © Siemens AG, 2018
 Author: Suzannah Smith (suzannah.smith@siemens.com)
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -76,6 +76,7 @@ namespace Unity.Robotics.UrdfImporter
                 RuntimeUrdf.SetRuntimeMode(true);
             }
 
+            Debug.Log($"[URDF][ImportPipelineInit] Loading URDF: {filename}");
             im.robot = new Robot(filename);
 
             if (!UrdfAssetPathHandler.IsValidAssetPath(im.robot.filename))
@@ -152,11 +153,49 @@ namespace Unity.Robotics.UrdfImporter
 
             CorrectAxis(im.robotGameObject);
             CreateCollisionExceptions(im.robot, im.robotGameObject);
+            ApplyJointNameRuleAndRegisterApi(im);
 
             if (im.forceRuntimeMode)
             { // set runtime mode back to what it was
                 RuntimeUrdf.SetRuntimeMode(im.wasRuntimeMode);
             }
+        }
+
+        /// <summary>Applies the selected naming rule BEFORE binding the runtime robot API.</summary>
+        private static void ApplyJointNameRuleAndRegisterApi(ImportPipelineData im)
+        {
+            UrdfJoint[] joints = im.robotGameObject.GetComponentsInChildren<UrdfJoint>(true);
+            var originals = new Dictionary<UrdfJoint, string>();
+            foreach (UrdfJoint joint in joints) originals.Add(joint, joint.jointName);
+
+            ImportSettings.JointNameRule appliedRule = im.settings.jointNameRule;
+            if (appliedRule == ImportSettings.JointNameRule.ImporterGenerated)
+            {
+                // Compute and validate the entire set before changing ANY names.
+                // The original GenerateUniqueJointName formula does not guarantee uniqueness.
+                var names = new HashSet<string>(StringComparer.Ordinal);
+                bool valid = true;
+                foreach (UrdfJoint joint in joints)
+                {
+                    string generated = joint.transform.parent == null ? string.Empty :
+                        joint.transform.parent.name + "_" + joint.transform.name + "_joint";
+                    if (string.IsNullOrWhiteSpace(generated) || !names.Add(generated))
+                    {
+                        Debug.LogError($"[URDF][Import] Invalid/duplicate generated joint name: '{generated}'. Falling back to URDF names.", im.robotGameObject);
+                        valid = false;
+                    }
+                }
+                if (valid)
+                {
+                    foreach (UrdfJoint joint in joints) joint.GenerateUniqueJointName();
+                }
+                else appliedRule = ImportSettings.JointNameRule.Urdf;
+            }
+
+            UrdfRobotApi api = im.robotGameObject.GetComponent<UrdfRobotApi>();
+            if (api == null) api = im.robotGameObject.AddComponent<UrdfRobotApi>();
+            bool registryValid = api.InitializeFromImport(appliedRule, originals);
+            Debug.Log($"[URDF][Import] Robot={im.robotGameObject.name}, JointNameRule={appliedRule}, Joints={api.JointCount}, RegistryValid={registryValid}", im.robotGameObject);
         }
 
         /// <summary>
